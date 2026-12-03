@@ -696,6 +696,15 @@ void TestCompactWriteAddress() {
     const DirectBuffer storage;
     auto* target = reinterpret_cast<std::uint64_t*>(storage.Data() + 0x100);
     const auto address = reinterpret_cast<std::uint64_t>(target);
+#ifdef ANYPS5_ENABLE_ASAN
+    // The record carries the target's bits 32..39 in its high word, so it cannot name a target
+    // at or above 2^40. AddressSanitizer allocates the guest arena above that line, and the
+    // compact write reaches host memory like the native reads here, so only the case is skipped.
+    if ((address >> 40u) != 0u) {
+        std::fputs("skipped: AddressSanitizer placed the guest arena above 2^40\n", stderr);
+        return;
+    }
+#endif
     Require((address >> 40u) == 0u, "APR compact write-address test needs a target below 2^40");
     for (const std::uint32_t value : {std::uint32_t{0}, std::uint32_t{4}, std::uint32_t{15}}) {
         std::atomic_ref<std::uint64_t>(*target).store(0xCCCCCCCCCCCCCCCCull, std::memory_order_release);
